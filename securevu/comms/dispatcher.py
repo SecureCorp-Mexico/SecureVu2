@@ -149,7 +149,9 @@ class Dispatcher:
             restart_securevu()
 
         def handle_insert_many_recordings() -> None:
-            Recordings.insert_many(payload).execute()
+            if not payload:
+                return
+            Recordings.insert_many(payload).on_conflict_ignore().execute()
 
         def handle_request_region_grid() -> Any:
             camera = payload
@@ -164,7 +166,7 @@ class Dispatcher:
             return grid
 
         def handle_insert_preview() -> None:
-            Previews.insert(payload).execute()
+            Previews.insert(payload).on_conflict_ignore().execute()
 
         def handle_upsert_review_segment() -> None:
             ReviewSegment.insert(payload).on_conflict(
@@ -388,7 +390,11 @@ class Dispatcher:
                 )
             return None
         elif topic in topic_handlers:
-            return topic_handlers[topic]()
+            try:
+                return topic_handlers[topic]()
+            except Exception:
+                logger.exception("Failed to handle topic %s", topic)
+                return None
         else:
             self.publish(topic, payload, retain=False)
             return None

@@ -40,6 +40,7 @@ class InterProcessCommunicator(Communicator):
                 if not has_message:
                     break
 
+                response: Any | None = None
                 try:
                     raw = self.socket.recv_json(flags=zmq.NOBLOCK)
 
@@ -50,8 +51,12 @@ class InterProcessCommunicator(Communicator):
                         logging.warning(
                             f"Received unexpected data type in ZMQ recv_json: {type(raw)}"
                         )
-                        response = None
+                except zmq.ZMQError:
+                    break
+                except Exception:
+                    logger.exception("Failed to process inter-process message")
 
+                try:
                     if response is not None:
                         self.socket.send_json(response)
                     else:
